@@ -1,3 +1,8 @@
+
+=====================================
+📄 PAGE NAME: Home
+=====================================
+
 # Welcome to the Banking Document Intelligence Wiki
 
 A production-grade document processing pipeline built for **banking and financial services** using Azure AI Document Intelligence, Azure OpenAI GPT-4o, and OpenCV.
@@ -27,15 +32,11 @@ A production-grade document processing pipeline built for **banking and financia
 - **3 run modes**: CLI, local Web UI, Azure App Service
 
 
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# PAGE: Architecture
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+=====================================
+📄 PAGE NAME: Architecture
+=====================================
 
 # Architecture
-
-## System Overview
-
-The pipeline follows a staged processing approach where each document goes through classification, preprocessing, extraction, validation, and storage.
 
 ## Data Flow
 
@@ -113,9 +114,9 @@ User uploads document (Web UI / API / CLI)
 4. **Fallback to local** — System works without Azure configured (for development)
 
 
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# PAGE: Setup-Guide
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+=====================================
+📄 PAGE NAME: Setup-Guide
+=====================================
 
 # Setup Guide
 
@@ -131,7 +132,7 @@ User uploads document (Web UI / API / CLI)
 ## Local Development
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/azure-doc-intelligence-banking-pipeline.git
+git clone https://github.com/Microsoft-Course-Content/azure-doc-intelligence-banking-pipeline.git
 cd azure-doc-intelligence-banking-pipeline
 python -m venv venv
 source venv/bin/activate          # Linux/Mac
@@ -153,13 +154,11 @@ docker-compose up --build
 ## Azure App Service Deployment
 
 ```bash
-# Create resources
 az group create --name rg-banking-docai --location uaenorth
 az appservice plan create --name plan-banking-docai --resource-group rg-banking-docai --sku B1 --is-linux
 az webapp create --name banking-docai-app --resource-group rg-banking-docai \
   --plan plan-banking-docai --runtime "PYTHON:3.11"
 
-# Set environment variables
 az webapp config appsettings set --name banking-docai-app --resource-group rg-banking-docai --settings \
   AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT="https://your-resource.cognitiveservices.azure.com/" \
   AZURE_DOCUMENT_INTELLIGENCE_KEY="your-key" \
@@ -167,7 +166,6 @@ az webapp config appsettings set --name banking-docai-app --resource-group rg-ba
   AZURE_OPENAI_API_KEY="your-key" \
   AZURE_STORAGE_CONNECTION_STRING="your-connection-string"
 
-# Deploy
 zip -r deploy.zip . -x "venv/*" "__pycache__/*" ".env"
 az webapp deploy --name banking-docai-app --resource-group rg-banking-docai --src-path deploy.zip --type zip
 az webapp config set --name banking-docai-app --resource-group rg-banking-docai \
@@ -175,9 +173,9 @@ az webapp config set --name banking-docai-app --resource-group rg-banking-docai 
 ```
 
 
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# PAGE: API-Reference
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+=====================================
+📄 PAGE NAME: API-Reference
+=====================================
 
 # API Reference
 
@@ -185,7 +183,7 @@ Base URL: `http://localhost:8000` (local) or `https://your-app.azurewebsites.net
 
 ## POST /api/v1/documents/process
 
-Process a single banking document. Auto-classifies and routes to the appropriate extraction pipeline.
+Process a single banking document.
 
 **Request:**
 ```bash
@@ -196,8 +194,8 @@ curl -X POST "/api/v1/documents/process" \
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `file` | File | Yes | Document image (PDF, PNG, JPG, TIFF, BMP) |
-| `document_type` | String | No | Override auto-classification: `invoice`, `cheque`, `id_card`, `kyc_form`, `trade_finance`, or `auto` |
+| `file` | File | Yes | PDF, PNG, JPG, TIFF, BMP |
+| `document_type` | String | No | `invoice`, `cheque`, `id_card`, `kyc_form`, `trade_finance`, or `auto` |
 
 **Response:**
 ```json
@@ -230,13 +228,6 @@ curl -X POST "/api/v1/documents/process" \
 
 Process multiple documents in one request.
 
-```bash
-curl -X POST "/api/v1/documents/batch" \
-  -F "files=@invoice1.pdf" \
-  -F "files=@cheque1.png" \
-  -F "files=@kyc_form.pdf"
-```
-
 ## GET /api/v1/documents/{id}
 
 Retrieve processed document results by ID.
@@ -249,14 +240,10 @@ Run KYC/AML validation on a processed document.
 
 Health check endpoint.
 
-## GET /readiness
 
-Readiness probe — checks Azure service connectivity.
-
-
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# PAGE: Document-Types
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+=====================================
+📄 PAGE NAME: Document-Types
+=====================================
 
 # Supported Document Types
 
@@ -278,17 +265,17 @@ Readiness probe — checks Azure service connectivity.
 ## Cheques
 **Model:** `prebuilt-layout` + custom MICR extraction
 
-| Field | Description | Extraction Method |
-|-------|-------------|-------------------|
-| MICR Code | Magnetic ink characters | Regex pattern matching |
-| Payee | Pay to name | OCR + pattern matching |
-| Amount (Figures) | Numeric amount | OCR + currency detection |
-| Amount (Words) | Written amount | OCR + word extraction |
-| Date | Cheque date | Date pattern matching |
-| Bank Name | Issuing bank | Routing code lookup |
-| Account Number | Account from MICR | MICR field 3 |
-| Cheque Number | From MICR | MICR field 1 |
-| Signature | Detected/not | Contour analysis |
+| Field | Extraction Method |
+|-------|-------------------|
+| MICR Code | Regex pattern matching |
+| Payee | OCR + pattern matching |
+| Amount (Figures) | OCR + currency detection |
+| Amount (Words) | OCR + word extraction |
+| Date | Date pattern matching |
+| Bank Name | Routing code lookup |
+| Account Number | MICR field 3 |
+| Cheque Number | MICR field 1 |
+| Signature | Contour analysis |
 
 ## KYC Forms
 **Model:** `prebuilt-layout` + GPT-4o structured extraction
@@ -302,7 +289,6 @@ Readiness probe — checks Azure service connectivity.
 | Source of Funds | Compliance requirement |
 | PEP Status | Politically Exposed Person |
 | Tax ID | Verification |
-| Address | Sanctions screening |
 
 ## ID Cards / Passports
 **Model:** `prebuilt-idDocument`
@@ -314,7 +300,6 @@ Readiness probe — checks Azure service connectivity.
 | Date of Birth | DOB |
 | Expiry Date | Document validity |
 | Nationality | Country of citizenship |
-| Gender | M/F |
 | MRZ Data | Machine Readable Zone (parsed) |
 
 ## Trade Finance
@@ -326,52 +311,40 @@ Readiness probe — checks Azure service connectivity.
 | Applicant | Buyer details |
 | Beneficiary | Seller details |
 | Amount | LC value |
-| Expiry Date | LC validity |
 | SWIFT Code | Bank identifier |
 | Shipping Terms | Incoterms |
 
 
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# PAGE: KYC-AML-Validation
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+=====================================
+📄 PAGE NAME: KYC-AML-Validation
+=====================================
 
 # KYC/AML Validation Engine
 
 ## Validation Checks
 
-The validator runs these compliance checks on every processed document:
-
 ### 1. FATF High-Risk Jurisdictions
-Checks customer nationality and address against the FATF grey/black list:
+Checks nationality and address against the FATF grey/black list:
 - Iran, North Korea, Myanmar, Yemen, Syria, Afghanistan, South Sudan, etc.
-- Automatically flags for enhanced due diligence
 
 ### 2. Sanctions Screening
-Pattern-based screening against known sanctioned entities:
-- OFAC SDN list patterns
-- EU sanctions patterns
-- UN Security Council sanctions
+Pattern-based screening: OFAC SDN, EU sanctions, UN Security Council sanctions.
 
-### 3. PEP (Politically Exposed Person) Detection
-Checks for PEP indicators in extracted data:
+### 3. PEP Detection
+Checks for PEP indicators:
 - Self-declared PEP status on KYC forms
 - Occupation keywords: minister, governor, ambassador, military, diplomat
 
 ### 4. High-Risk Occupation Screening
-Flags occupations associated with higher money laundering risk:
-- Money services, precious metals, gambling, crypto, real estate, arms
+Flags: money services, precious metals, gambling, crypto, real estate, arms.
 
 ### 5. Field Completeness
-Ensures all required fields are present for the document type:
-- Invoice: vendor, amount, date minimum
-- KYC: name, DOB, nationality, source of funds minimum
-- ID: name, document number, expiry minimum
+Ensures all required fields are present per document type.
 
 ### 6. Confidence Threshold
-Fields below the confidence threshold (default 0.85) trigger review:
-- High confidence (≥0.85): Auto-approved
-- Medium confidence (0.70–0.84): Flagged for verification
-- Low confidence (<0.70): Rejected, manual extraction required
+- High (≥0.85): Auto-approved
+- Medium (0.70–0.84): Flagged for verification
+- Low (<0.70): Rejected
 
 ## Risk Scoring
 
@@ -385,22 +358,18 @@ Risk Score = weighted sum of:
   - Low confidence fields:    +0.05 per field
 ```
 
-## Validation Outcomes
-
 | Risk Score | Decision | Action |
 |------------|----------|--------|
-| 0.00 – 0.20 | APPROVED | Auto-processed, stored in database |
-| 0.21 – 0.50 | REVIEW | Flagged for human review |
-| 0.51 – 1.00 | REJECTED | Blocked, escalated to compliance team |
+| 0.00 – 0.20 | APPROVED | Auto-processed |
+| 0.21 – 0.50 | REVIEW | Human review |
+| 0.51 – 1.00 | REJECTED | Escalated to compliance |
 
 
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# PAGE: Image-Preprocessing
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+=====================================
+📄 PAGE NAME: Image-Preprocessing
+=====================================
 
 # Image Preprocessing Pipeline
-
-All uploaded images go through an OpenCV preprocessing pipeline before OCR to maximize extraction accuracy.
 
 ## Pipeline Steps
 
@@ -408,105 +377,82 @@ All uploaded images go through an OpenCV preprocessing pipeline before OCR to ma
 Resizes to 300 DPI (optimal for Azure AI Doc Intelligence).
 
 ### 2. Deskew (Hough Line Transform)
-- Detects lines using Hough Transform
-- Calculates median angle of detected lines
-- Rotates image to correct skew (if >0.5°)
-- Uses border replication to avoid black edges
+Detects lines → calculates median angle → rotates to correct skew (if >0.5°).
 
 ### 3. Noise Reduction (Bilateral Filter)
-- Bilateral filter (d=9, sigmaColor=75, sigmaSpace=75)
-- Preserves edges while smoothing noise
-- Critical for scanned documents with scanner artifacts
+Bilateral filter (d=9, σColor=75, σSpace=75). Preserves edges while smoothing noise.
 
 ### 4. Contrast Enhancement (CLAHE)
-- Converts to LAB color space
-- Applies CLAHE (Contrast Limited Adaptive Histogram Equalization)
-- clipLimit=2.0, tileGridSize=(8,8)
-- Dramatically improves faded or low-contrast documents
+LAB color space → CLAHE on L-channel (clipLimit=2.0, tileGridSize=8×8).
 
-### 5. Adaptive Thresholding (for OCR)
-- Gaussian adaptive threshold for binary conversion
-- blockSize=11, C=2
-- Used specifically for MICR code regions on cheques
+### 5. Adaptive Thresholding
+Gaussian adaptive threshold (blockSize=11, C=2). Used for MICR code regions.
 
 ### 6. Border Removal
-- Detects document boundary via contour detection
-- Crops to document edges with 5px margin
-- Removes scanner borders and background noise
+Contour detection → crop to document edges with 5px margin.
 
 ## Impact on Accuracy
 
-| Document Type | Without Preprocessing | With Preprocessing |
-|--------------|----------------------|-------------------|
+| Document Type | Without | With |
+|--------------|---------|------|
 | Clean scans | 94% | 96% |
 | Mobile photos | 72% | 89% |
 | Faded documents | 61% | 84% |
 | Skewed scans | 68% | 91% |
 
 
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# PAGE: Configuration
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+=====================================
+📄 PAGE NAME: Configuration
+=====================================
 
 # Configuration
-
-All configuration is via environment variables (`.env` file or Azure App Settings).
 
 ## Required
 
 | Variable | Description |
 |----------|-------------|
-| `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT` | Azure AI Document Intelligence endpoint URL |
+| `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT` | Doc Intelligence endpoint URL |
 | `AZURE_DOCUMENT_INTELLIGENCE_KEY` | API key |
 | `AZURE_OPENAI_ENDPOINT` | Azure OpenAI endpoint URL |
 | `AZURE_OPENAI_API_KEY` | API key |
-| `AZURE_OPENAI_DEPLOYMENT_NAME` | GPT-4o deployment name (default: `gpt-4o`) |
+| `AZURE_OPENAI_DEPLOYMENT_NAME` | GPT-4o deployment (default: `gpt-4o`) |
 
 ## Optional
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `AZURE_STORAGE_CONNECTION_STRING` | _(none)_ | Azure Blob Storage — omit for local file storage |
-| `BLOB_CONTAINER_UPLOADS` | `banking-doc-uploads` | Blob container for uploaded documents |
-| `BLOB_CONTAINER_RESULTS` | `banking-doc-results` | Blob container for processing results |
-| `AZURE_SQL_CONNECTION_STRING` | _(none)_ | Azure SQL — omit for JSON file storage |
-| `CONFIDENCE_THRESHOLD` | `0.85` | Minimum confidence for auto-approval |
-| `AZURE_OPENAI_API_VERSION` | `2024-12-01-preview` | OpenAI API version |
+| `AZURE_STORAGE_CONNECTION_STRING` | — | Blob Storage (omit for local) |
+| `BLOB_CONTAINER_UPLOADS` | `banking-doc-uploads` | Upload container |
+| `BLOB_CONTAINER_RESULTS` | `banking-doc-results` | Results container |
+| `AZURE_SQL_CONNECTION_STRING` | — | SQL (omit for JSON files) |
+| `CONFIDENCE_THRESHOLD` | `0.85` | Auto-approval threshold |
 
 
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# PAGE: Troubleshooting
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+=====================================
+📄 PAGE NAME: Troubleshooting
+=====================================
 
 # Troubleshooting
 
-## Common Issues
-
 ### "Azure Blob init failed — Using local storage"
-- **Cause:** `AZURE_STORAGE_CONNECTION_STRING` is not set or invalid
-- **Fix:** Set the connection string in `.env` or Azure App Settings
-- **Note:** This is a warning, not an error. The system falls back to `uploads/` and `outputs/` folders
+- **Cause:** `AZURE_STORAGE_CONNECTION_STRING` not set or invalid
+- **Fix:** Set connection string in `.env` or Azure App Settings
+- **Note:** Warning only — falls back to local `uploads/` and `outputs/`
 
 ### "Classification confidence below threshold"
-- **Cause:** Document image is low quality or unusual format
-- **Fix:** Ensure image is at least 200 DPI, well-lit, minimal skew
-- **Workaround:** Override classification with `document_type` parameter
+- **Cause:** Low quality image or unusual format
+- **Fix:** Use 200+ DPI, good lighting, minimal skew
+- **Workaround:** Override with `document_type` parameter
 
 ### "MICR code not detected" on cheques
-- **Cause:** MICR line at bottom of cheque is blurry or cut off
-- **Fix:** Ensure full cheque is visible in image, especially bottom edge
-- **Note:** MICR uses special font — standard OCR may miss characters
+- **Cause:** MICR line blurry or cut off
+- **Fix:** Ensure full cheque visible, especially bottom edge
 
 ### ODBC driver not found (Docker)
-- **Cause:** Microsoft ODBC Driver 18 not installed
-- **Fix:** The Dockerfile includes ODBC installation. If building manually, run:
-  ```bash
-  apt-get install -y unixodbc-dev
-  ```
+- **Fix:** `apt-get install -y unixodbc-dev`
 
 ### Processing timeout on Azure App Service
-- **Cause:** Large documents or slow network to Azure AI services
-- **Fix:** Increase timeout in App Service configuration:
+- **Fix:**
   ```bash
   az webapp config set --name your-app --resource-group your-rg \
     --generic-configurations '{"requestTimeout": "00:05:00"}'
