@@ -3,24 +3,33 @@
 📄 PAGE NAME: Home
 =====================================
 
-# Welcome to the CV & OCR Banking Pipeline Wiki
+# Welcome to the Banking Document Intelligence Wiki
 
-Computer Vision and OCR system purpose-built for banking documents. Six specialized tools in one pipeline.
+A production-grade document processing pipeline built for **banking and financial services** using Azure AI Document Intelligence, Azure OpenAI GPT-4o, and OpenCV.
 
 ## Quick Navigation
 
 | Page | Description |
 |------|-------------|
-| [Architecture](Architecture) | System design, processing pipelines |
-| [Setup Guide](Setup-Guide) | Local, Docker, Azure deployment |
-| [API Reference](API-Reference) | All 6 endpoints with examples |
-| [Cheque Reader](Cheque-Reader) | MICR extraction, amount OCR, bank identification |
-| [ID Card Verifier](ID-Card-Verifier) | MRZ parsing, face detection, expiry check |
-| [Signature Verifier](Signature-Verifier) | ORB features, similarity matching |
-| [Fraud Detector](Fraud-Detector) | ELA, noise analysis, copy-move detection |
-| [Quality Assessor](Quality-Assessor) | Blur, skew, DPI, noise, contrast metrics |
-| [OpenCV Techniques](OpenCV-Techniques) | CV algorithms used and why |
-| [Configuration](Configuration) | Environment variables |
+| [Architecture](Architecture) | System design, data flow, component interactions |
+| [Setup Guide](Setup-Guide) | Local development, Docker, Azure deployment |
+| [API Reference](API-Reference) | All endpoints with request/response examples |
+| [Document Types](Document-Types) | Supported documents and extraction fields |
+| [KYC AML Validation](KYC-AML-Validation) | Compliance rules, FATF screening, PEP checks |
+| [Image Preprocessing](Image-Preprocessing) | OpenCV pipeline — deskew, denoise, enhance |
+| [Configuration](Configuration) | Environment variables and tuning parameters |
+| [Troubleshooting](Troubleshooting) | Common issues and solutions |
+
+## Key Capabilities
+
+- **5 document types**: Invoices, cheques, KYC forms, ID cards, trade finance
+- **Auto-classification**: GPT-4o Vision identifies document type with reasoning
+- **Azure AI Doc Intelligence**: Prebuilt + custom model extraction
+- **KYC/AML compliance**: FATF jurisdictions, sanctions, PEP screening
+- **OpenCV preprocessing**: Deskew, denoise, contrast enhancement
+- **Azure Blob Storage**: Cloud-native document and result storage
+- **Web UI**: Beautiful browser interface at `/`
+- **3 run modes**: CLI, local Web UI, Azure App Service
 
 
 =====================================
@@ -29,37 +38,80 @@ Computer Vision and OCR system purpose-built for banking documents. Six speciali
 
 # Architecture
 
-## System Overview
+## Data Flow
 
 ```
-                        ┌─────────────────────────┐
-                        │     Web UI (index.html)  │
-                        │     6 tabbed tools       │
-                        └───────────┬─────────────┘
-                                    │
-                                    ▼
-                        ┌─────────────────────────┐
-                        │    FastAPI Application   │
-                        │    (src/main.py)         │
-                        └───────────┬─────────────┘
-                                    │
-         ┌──────────┬───────────┬───┴───┬───────────┬──────────┐
-         ▼          ▼           ▼       ▼           ▼          ▼
-    ┌─────────┐ ┌────────┐ ┌────────┐ ┌─────────┐ ┌────────┐ ┌──────┐
-    │ Cheque  │ │ ID     │ │ Sig.   │ │ Fraud   │ │Quality │ │ OCR  │
-    │ Reader  │ │ Card   │ │ Verify │ │ Detect  │ │Assess  │ │Engine│
-    └────┬────┘ └────┬───┘ └────┬───┘ └────┬────┘ └────┬───┘ └──┬───┘
-         │          │           │          │           │         │
-         ▼          ▼           ▼          ▼           ▼         ▼
-    ┌──────────────────────────────────────────────────────────────┐
-    │  Shared Layer:                                               │
-    │  • OpenCV utilities (deskew, enhance, ROI, hash)             │
-    │  • Azure AI Vision Read API (OCR)                            │
-    │  • Azure Blob Storage (upload + results)                     │
-    └──────────────────────────────────────────────────────────────┘
+User uploads document (Web UI / API / CLI)
+         │
+         ▼
+┌─────────────────────────────┐
+│  Azure Blob Storage         │  ← Document stored first (audit trail)
+│  banking-doc-uploads/       │
+└─────────────┬───────────────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│  GPT-4o Vision Classifier   │  ← Classifies: invoice, cheque, kyc_form,
+│  (src/services/classifier)  │     id_card, trade_finance
+└─────────────┬───────────────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│  OpenCV Preprocessing       │  ← Deskew, denoise, CLAHE contrast,
+│  (src/utils/image_preproc)  │     adaptive threshold, border removal
+└─────────────┬───────────────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│  Azure AI Doc Intelligence  │  ← Routes to correct model:
+│  (src/services/extractor)   │     prebuilt-invoice, prebuilt-idDocument,
+│                             │     prebuilt-layout, custom models
+└─────────────┬───────────────┘
+              │
+    ┌─────────┼─────────┬──────────────┐
+    ▼         ▼         ▼              ▼
+ Invoice   Cheque     KYC Form    ID Card
+ Processor Processor  Processor   Processor
+    │         │         │              │
+    └─────────┴─────────┴──────────────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│  KYC/AML Validator          │  ← FATF check, sanctions, PEP,
+│  (src/services/validator)   │     field completeness, confidence threshold
+└─────────────┬───────────────┘
+              │
+         ┌────┴────┐
+         ▼         ▼
+   Auto-Approved  Needs Review
+         │         │
+         ▼         ▼
+┌─────────────────────────────┐
+│  Azure SQL / JSON Storage   │  ← Structured results + audit trail
+│  Azure Blob (results/)      │
+└─────────────────────────────┘
 ```
 
-Each service can be used independently or as part of a larger workflow.
+## Component Responsibilities
+
+| Component | File | Purpose |
+|-----------|------|---------|
+| **Classifier** | `src/services/classifier.py` | GPT-4o vision-based document classification with confidence scores |
+| **Extractor** | `src/services/extractor.py` | Routes to Azure AI Doc Intelligence prebuilt/custom models |
+| **Cheque Processor** | `src/services/cheque_processor.py` | MICR parsing, amount extraction (figures + words), bank identification |
+| **KYC Processor** | `src/services/kyc_processor.py` | GPT-4o structured extraction, risk scoring, compliance field mapping |
+| **Invoice Processor** | `src/services/invoice_processor.py` | Line items, totals, vendor details, tax calculation |
+| **Validator** | `src/services/validator.py` | KYC/AML rules engine — FATF, sanctions, PEP, field completeness |
+| **Storage** | `src/services/storage.py` | Azure SQL persistence with audit columns |
+| **Blob Storage** | `src/services/blob_storage.py` | Azure Blob for documents and results |
+| **Preprocessor** | `src/utils/image_preprocessing.py` | OpenCV deskew, denoise, enhance, threshold |
+
+## Design Decisions
+
+1. **GPT-4o for classification, Doc Intelligence for extraction** — GPT-4o excels at understanding document context; Doc Intelligence excels at precise field extraction with bounding boxes
+2. **Confidence-based routing** — Fields below 0.85 confidence trigger human review
+3. **Blob-first storage** — Every document stored in blob before processing (audit compliance)
+4. **Fallback to local** — System works without Azure configured (for development)
 
 
 =====================================
@@ -68,40 +120,57 @@ Each service can be used independently or as part of a larger workflow.
 
 # Setup Guide
 
-## Local
+## Prerequisites
+
+- Python 3.10+
+- Azure subscription with:
+  - Azure AI Document Intelligence resource
+  - Azure OpenAI resource (GPT-4o deployed)
+  - Azure Storage Account (optional — falls back to local)
+  - Azure SQL Database (optional — falls back to JSON files)
+
+## Local Development
 
 ```bash
-git clone https://github.com/Microsoft-Course-Content/cv-ocr-banking-pipeline.git
-cd cv-ocr-banking-pipeline
-python -m venv venv && source venv/bin/activate
+git clone https://github.com/Microsoft-Course-Content/azure-doc-intelligence-banking-pipeline.git
+cd azure-doc-intelligence-banking-pipeline
+python -m venv venv
+source venv/bin/activate          # Linux/Mac
+# venv\Scripts\activate           # Windows
 pip install -r requirements.txt
 cp .env.example .env
-uvicorn src.main:app --reload --port 8002
+# Edit .env with your Azure credentials
+uvicorn src.main:app --reload --port 8000
 ```
 
-Open `http://localhost:8002` for Web UI with all 6 tools.
+Open `http://localhost:8000` for the Web UI, or `http://localhost:8000/docs` for Swagger.
 
-## Azure Deployment
+## Docker
 
 ```bash
-az group create --name rg-cv-ocr --location uaenorth
-az appservice plan create --name plan-cv-ocr --resource-group rg-cv-ocr --sku B1 --is-linux
-az webapp create --name cv-ocr-banking-app --resource-group rg-cv-ocr \
-  --plan plan-cv-ocr --runtime "PYTHON:3.11"
-
-az webapp config appsettings set --name cv-ocr-banking-app --resource-group rg-cv-ocr --settings \
-  AZURE_VISION_ENDPOINT="..." AZURE_VISION_API_KEY="..." \
-  AZURE_OPENAI_ENDPOINT="..." AZURE_OPENAI_API_KEY="..." \
-  AZURE_STORAGE_CONNECTION_STRING="..."
-
-zip -r deploy.zip . -x "venv/*" "__pycache__/*" ".env"
-az webapp deploy --name cv-ocr-banking-app --resource-group rg-cv-ocr --src-path deploy.zip --type zip
-az webapp config set --name cv-ocr-banking-app --resource-group rg-cv-ocr \
-  --startup-file "uvicorn src.main:app --host 0.0.0.0 --port 8000"
+docker-compose up --build
 ```
 
-## Note on OpenCV in Azure
-The Dockerfile includes `libgl1-mesa-glx` and `libglib2.0-0` required for `opencv-python-headless`.
+## Azure App Service Deployment
+
+```bash
+az group create --name rg-banking-docai --location uaenorth
+az appservice plan create --name plan-banking-docai --resource-group rg-banking-docai --sku B1 --is-linux
+az webapp create --name banking-docai-app --resource-group rg-banking-docai \
+  --plan plan-banking-docai --runtime "PYTHON:3.11"
+
+az webapp config appsettings set --name banking-docai-app --resource-group rg-banking-docai --settings \
+  AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT="https://your-resource.cognitiveservices.azure.com/" \
+  AZURE_DOCUMENT_INTELLIGENCE_KEY="your-key" \
+  AZURE_OPENAI_ENDPOINT="https://your-openai.openai.azure.com/" \
+  AZURE_OPENAI_API_KEY="your-key" \
+  AZURE_STORAGE_CONNECTION_STRING="your-connection-string"
+
+zip -r deploy.zip . -x "venv/*" "__pycache__/*" ".env"
+az webapp deploy --name banking-docai-app --resource-group rg-banking-docai --src-path deploy.zip --type zip
+az webapp config set --name banking-docai-app --resource-group rg-banking-docai \
+  --startup-file "uvicorn src.main:app --host 0.0.0.0 --port 8000"
+```
 
 
 =====================================
@@ -110,286 +179,226 @@ The Dockerfile includes `libgl1-mesa-glx` and `libglib2.0-0` required for `openc
 
 # API Reference
 
-Base URL: `http://localhost:8002`
+Base URL: `http://localhost:8000` (local) or `https://your-app.azurewebsites.net`
 
-## POST /api/v1/cheque/read
+## POST /api/v1/documents/process
+
+Process a single banking document.
+
+**Request:**
 ```bash
-curl -X POST "/api/v1/cheque/read" -F "file=@cheque.png"
+curl -X POST "/api/v1/documents/process" \
+  -F "file=@document.pdf" \
+  -F "document_type=auto"
 ```
-Returns: payee, amounts, MICR, bank, signature detection, fraud flags
 
-## POST /api/v1/id-card/verify
-```bash
-curl -X POST "/api/v1/id-card/verify" -F "file=@passport.jpg"
-```
-Returns: name, DOB, nationality, document number, expiry, face detection, MRZ data
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `file` | File | Yes | PDF, PNG, JPG, TIFF, BMP |
+| `document_type` | String | No | `invoice`, `cheque`, `id_card`, `kyc_form`, `trade_finance`, or `auto` |
 
-## POST /api/v1/signature/verify
-```bash
-curl -X POST "/api/v1/signature/verify" \
-  -F "document=@signed_doc.png" \
-  -F "reference=@ref_signature.png"
+**Response:**
+```json
+{
+  "document_id": "DOC-abc123",
+  "status": "completed",
+  "document_type": "invoice",
+  "classification_confidence": 0.94,
+  "extracted_fields": [
+    {
+      "field_name": "VendorName",
+      "value": "Emirates NBD Bank",
+      "confidence": 0.97,
+      "page_number": 1
+    }
+  ],
+  "validation": {
+    "status": "passed",
+    "checks_passed": ["All required fields present"],
+    "checks_failed": [],
+    "risk_score": 0.08,
+    "flags": []
+  },
+  "processing_time_ms": 2340,
+  "needs_human_review": false
+}
 ```
-Returns: match verdict, similarity score, keypoints found/matched
 
-## POST /api/v1/fraud/detect
-```bash
-curl -X POST "/api/v1/fraud/detect" -F "file=@document.png"
-```
-Returns: risk level, overall score, 5 check results, flags, recommendations
+## POST /api/v1/documents/batch
 
-## POST /api/v1/quality/assess
-```bash
-curl -X POST "/api/v1/quality/assess" -F "file=@scan.png"
-```
-Returns: overall score, blur, skew, DPI, noise, brightness, contrast, recommendations
+Process multiple documents in one request.
 
-## POST /api/v1/ocr/extract
-```bash
-curl -X POST "/api/v1/ocr/extract" -F "file=@document.pdf"
-```
-Returns: full text, line count, processing time
+## GET /api/v1/documents/{id}
+
+Retrieve processed document results by ID.
+
+## GET /api/v1/documents/{id}/validate
+
+Run KYC/AML validation on a processed document.
+
+## GET /health
+
+Health check endpoint.
 
 
 =====================================
-📄 PAGE NAME: Cheque-Reader
+📄 PAGE NAME: Document-Types
 =====================================
 
-# Cheque Reader
+# Supported Document Types
 
-**File:** `src/services/cheque_reader.py`
+## Invoices
+**Model:** `prebuilt-invoice`
 
-## Processing Pipeline
+| Field | Description | Typical Confidence |
+|-------|-------------|-------------------|
+| VendorName | Vendor/supplier name | 95%+ |
+| InvoiceId | Invoice reference number | 93%+ |
+| InvoiceDate | Invoice issue date | 92%+ |
+| DueDate | Payment due date | 90%+ |
+| SubTotal | Amount before tax | 95%+ |
+| TotalTax | Tax amount | 93%+ |
+| InvoiceTotal | Total payable amount | 96%+ |
+| LineItems | Itemized charges | 88%+ |
+| CurrencyCode | AED, USD, INR, etc. | 97%+ |
 
-```
-Image → Quality Check → Preprocess → OCR → Field Extraction → Signature Detection → Fraud Check
-```
+## Cheques
+**Model:** `prebuilt-layout` + custom MICR extraction
 
-### Preprocessing
-- **Deskew**: Hough line detection → median angle → rotation
-- **Denoise**: Bilateral filter (d=9, σ=75)
-- **Enhance**: CLAHE on LAB L-channel (clipLimit=2.0)
+| Field | Extraction Method |
+|-------|-------------------|
+| MICR Code | Regex pattern matching |
+| Payee | OCR + pattern matching |
+| Amount (Figures) | OCR + currency detection |
+| Amount (Words) | OCR + word extraction |
+| Date | Date pattern matching |
+| Bank Name | Routing code lookup |
+| Account Number | MICR field 3 |
+| Cheque Number | MICR field 1 |
+| Signature | Contour analysis |
 
-### Field Extraction
+## KYC Forms
+**Model:** `prebuilt-layout` + GPT-4o structured extraction
 
-| Field | Method |
-|-------|--------|
-| **MICR Code** | Regex: `(\d{6})\s+(\d{9})\s+(\d{6,12})` |
-| **Payee** | Pattern: `Pay/Payee:` + text until `or bearer/or order` |
-| **Amount (figures)** | Currency symbol + digits, or `***digits***` |
-| **Amount (words)** | `Rupees/Dirhams/Dollars` + text until `Only` |
-| **Date** | DD/MM/YYYY, DD-Mon-YYYY patterns |
-| **Bank Name** | Routing code lookup from MICR |
-| **Signature** | Bottom-right quadrant contour analysis |
+| Field | Risk Relevance |
+|-------|---------------|
+| Full Name | PEP screening |
+| Date of Birth | Age verification |
+| Nationality | FATF jurisdiction check |
+| Occupation | High-risk occupation flag |
+| Source of Funds | Compliance requirement |
+| PEP Status | Politically Exposed Person |
+| Tax ID | Verification |
 
-### Bank Code Lookup
+## ID Cards / Passports
+**Model:** `prebuilt-idDocument`
 
-| Code | Bank |
-|------|------|
-| 033 | ADCB |
-| 044 | Emirates NBD |
-| 046 | ADIB |
-| 035 | FAB |
-| 050 | Mashreq |
-| 002 | HDFC |
-| 004 | ICICI |
+| Field | Description |
+|-------|-------------|
+| Full Name | First + last name |
+| Document Number | Passport/ID number |
+| Date of Birth | DOB |
+| Expiry Date | Document validity |
+| Nationality | Country of citizenship |
+| MRZ Data | Machine Readable Zone (parsed) |
 
-### Fraud Flags
+## Trade Finance
+**Model:** `prebuilt-layout` + GPT-4o
 
-| Flag | Trigger |
-|------|---------|
-| `NO_SIGNATURE_DETECTED` | No signature in expected region |
-| `AMOUNT_WORDS_MISSING` | Figures present but words missing |
-| `DATE_MISSING` | No date detected |
-| `LOW_IMAGE_QUALITY` | Quality score < 0.5 |
-
-
-=====================================
-📄 PAGE NAME: ID-Card-Verifier
-=====================================
-
-# ID Card Verifier
-
-**File:** `src/services/id_card_reader.py`
-
-## Supported Documents
-
-| Type | MRZ Format | Characters |
-|------|-----------|------------|
-| Passport | TD3 | 2 lines × 44 chars |
-| National ID / Emirates ID | TD2 | 2 lines × 36 chars |
-| Travel Document | TD1 | 3 lines × 30 chars |
-
-## MRZ Parsing (TD3 Passport)
-
-```
-Line 1: P<UAEAHMED<<ALI<<<<<<<<<<<<<<<<<<<<<<<<<<<
-         │ │   │      └── First name
-         │ │   └── Last name
-         │ └── Issuing country
-         └── Document type (P = Passport)
-
-Line 2: N12345678<3UAE8506150M2806141<<<<<<<<<<<<04
-         │         │ │   │     │ │       └── Check digits
-         │         │ │   │     │ └── Expiry (YYMMDD)
-         │         │ │   │     └── Gender
-         │         │ │   └── DOB (YYMMDD)
-         │         │ └── Nationality
-         └── Document number
-```
-
-### MRZ Detection Algorithm
-1. OCR extracts all text lines
-2. Filter: length ≥ 30, matches `^[A-Z0-9<]+$`
-3. Take last 2 qualifying lines (MRZ is at bottom)
-4. Parse based on length (44=TD3, 36=TD2, 30=TD1)
-
-### Date Parsing
-YY < 50 → 20XX | YY ≥ 50 → 19XX
-
-### Face Detection
-OpenCV Haar cascade (`haarcascade_frontalface_default.xml`):
-- Scale factor: 1.1, min neighbors: 5, min size: 30×30
+| Field | Description |
+|-------|-------------|
+| LC Number | Letter of Credit reference |
+| Applicant | Buyer details |
+| Beneficiary | Seller details |
+| Amount | LC value |
+| SWIFT Code | Bank identifier |
+| Shipping Terms | Incoterms |
 
 
 =====================================
-📄 PAGE NAME: Signature-Verifier
+📄 PAGE NAME: KYC-AML-Validation
 =====================================
 
-# Signature Verifier
+# KYC/AML Validation Engine
 
-**File:** `src/services/signature_verifier.py`
+## Validation Checks
 
-## Algorithm: ORB Feature Matching
+### 1. FATF High-Risk Jurisdictions
+Checks nationality and address against the FATF grey/black list:
+- Iran, North Korea, Myanmar, Yemen, Syria, Afghanistan, South Sudan, etc.
 
-### Step 1: Region Detection
-- Focus on bottom-right quadrant (65% down, 40% right)
-- Adaptive threshold → morphological dilation → contour filtering
-- Area > 500, aspect ratio 1.5–10
+### 2. Sanctions Screening
+Pattern-based screening: OFAC SDN, EU sanctions, UN Security Council sanctions.
 
-### Step 2: Preprocessing
-- Resize to 300×150
-- Otsu's binarization
-- Erosion (2×2 kernel)
+### 3. PEP Detection
+Checks for PEP indicators:
+- Self-declared PEP status on KYC forms
+- Occupation keywords: minister, governor, ambassador, military, diplomat
 
-### Step 3: Feature Extraction
-**ORB** (Oriented FAST and Rotated BRIEF) with 500 features. Rotation-invariant, 10× faster than SIFT.
+### 4. High-Risk Occupation Screening
+Flags: money services, precious metals, gambling, crypto, real estate, arms.
 
-### Step 4: Matching
-**BFMatcher** with Hamming distance + **Lowe's Ratio Test** (best < 0.75 × second-best).
+### 5. Field Completeness
+Ensures all required fields are present per document type.
 
-Similarity = good_matches / min(keypoints_1, keypoints_2)
-
-### Verdict Thresholds
-
-| Similarity | Verdict | Confidence |
-|-----------|---------|------------|
-| ≥ 0.40 | **Match** | 0.50 + similarity |
-| 0.25 – 0.39 | **Inconclusive** | 0.40 + similarity × 0.3 |
-| < 0.25 | **Mismatch** | 0.70 |
-| No reference | **Detected Only** | 0.80 |
-| No signature | **No Signature** | 0.00 |
-
-
-=====================================
-📄 PAGE NAME: Fraud-Detector
-=====================================
-
-# Fraud Detector
-
-**File:** `src/services/fraud_detector.py`
-
-Five independent checks:
-
-## Check 1: Error Level Analysis (ELA) — Weight: 0.30
-Re-compress at quality=90 → pixel difference → block variance analysis.
-Max block variance > 3× mean = suspicious.
-**Detects:** Pasted regions, edited text, Photoshopped areas.
-
-## Check 2: Noise Consistency — Weight: 0.25
-Laplacian std per 64×64 block → coefficient of variation.
-CV > 0.8 = suspicious.
-**Detects:** Composite documents, mixed scanned + digital.
-
-## Check 3: Edge Analysis — Weight: 0.20
-Canny edges → density per quadrant.
-Density range > 0.15 across quadrants = suspicious.
-**Detects:** Cut-paste boundaries, inserted text blocks.
-
-## Check 4: Copy-Move Detection — Weight: 0.35
-1000 ORB features → self-match → check spatial distance > 50px AND feature distance < 30.
-> 5% distant matches = suspicious.
-**Detects:** Duplicated stamps, cloned text, covered signatures.
-
-## Check 5: JPEG Artifact Analysis — Weight: 0.15
-Pixel difference at 8×8 DCT block boundaries → std > 5.0 = suspicious.
-**Detects:** Double-compressed regions.
+### 6. Confidence Threshold
+- High (≥0.85): Auto-approved
+- Medium (0.70–0.84): Flagged for verification
+- Low (<0.70): Rejected
 
 ## Risk Scoring
 
 ```
-Score = sum of failed check weights
+Risk Score = weighted sum of:
+  - FATF jurisdiction match:  +0.30
+  - Sanctions hit:            +0.40
+  - PEP detected:             +0.25
+  - High-risk occupation:     +0.15
+  - Missing required fields:  +0.10 per field
+  - Low confidence fields:    +0.05 per field
 ```
 
-| Score | Risk Level | Action |
-|-------|-----------|--------|
-| 0.0 – 0.29 | **Low** | PASS |
-| 0.3 – 0.59 | **Medium** | REVIEW |
-| 0.6 – 1.0 | **High** | REJECT |
+| Risk Score | Decision | Action |
+|------------|----------|--------|
+| 0.00 – 0.20 | APPROVED | Auto-processed |
+| 0.21 – 0.50 | REVIEW | Human review |
+| 0.51 – 1.00 | REJECTED | Escalated to compliance |
 
 
 =====================================
-📄 PAGE NAME: Quality-Assessor
+📄 PAGE NAME: Image-Preprocessing
 =====================================
 
-# Quality Assessor
+# Image Preprocessing Pipeline
 
-**File:** `src/services/quality_assessor.py`
+## Pipeline Steps
 
-## Metrics
+### 1. DPI Normalization
+Resizes to 300 DPI (optimal for Azure AI Doc Intelligence).
 
-| # | Metric | Method | Threshold |
-|---|--------|--------|-----------|
-| 1 | **Blur** | Laplacian variance | < 100 = blurry |
-| 2 | **Skew** | Hough line median angle | > 5° = flag |
-| 3 | **DPI** | Dimension-based estimation | < 200 = low |
-| 4 | **Noise** | Laplacian std (normalized) | High = noisy |
-| 5 | **Brightness** | Mean pixel intensity | < 50 or > 230 = flag |
-| 6 | **Contrast** | Pixel std deviation | < 30 = low |
-| 7 | **Text Presence** | Canny edge density | < 2% = no text |
+### 2. Deskew (Hough Line Transform)
+Detects lines → calculates median angle → rotates to correct skew (if >0.5°).
 
-## Overall Score
+### 3. Noise Reduction (Bilateral Filter)
+Bilateral filter (d=9, σColor=75, σSpace=75). Preserves edges while smoothing noise.
 
-```
-score = 0.30 × blur_ok + 0.15 × skew_ok + 0.15 × dpi_ok +
-        0.10 × noise_ok + 0.10 × brightness_ok + 0.10 × contrast_ok +
-        0.10 × text_ok
-```
+### 4. Contrast Enhancement (CLAHE)
+LAB color space → CLAHE on L-channel (clipLimit=2.0, tileGridSize=8×8).
 
-`is_acceptable` = score ≥ 0.6
+### 5. Adaptive Thresholding
+Gaussian adaptive threshold (blockSize=11, C=2). Used for MICR code regions.
 
+### 6. Border Removal
+Contour detection → crop to document edges with 5px margin.
 
-=====================================
-📄 PAGE NAME: OpenCV-Techniques
-=====================================
+## Impact on Accuracy
 
-# OpenCV Techniques Used
-
-| Technique | OpenCV Function | Used In | Purpose |
-|-----------|----------------|---------|---------|
-| Hough Line Transform | `HoughLinesP` | Deskew, Skew | Detect lines for angle |
-| CLAHE | `createCLAHE` | Preprocessing | Adaptive contrast |
-| Bilateral Filter | `bilateralFilter` | Preprocessing | Denoise, preserve edges |
-| Adaptive Threshold | `adaptiveThreshold` | MICR, Signature | Binarize uneven lighting |
-| Canny Edge | `Canny` | Quality, Fraud | Edge detection |
-| Haar Cascades | `CascadeClassifier` | Face detection | Detect faces on IDs |
-| ORB Features | `ORB_create` | Signature, Fraud | Keypoint + descriptor |
-| BFMatcher | `BFMatcher` | Signature, Fraud | Feature matching (Hamming) |
-| Contour Detection | `findContours` | Signature, Border | Shape detection |
-| Morphological Ops | `dilate`, `erode` | Signature, MICR | Connect/thin strokes |
-| Laplacian | `Laplacian` | Blur, Noise | High-frequency analysis |
-| Rotation | `getRotationMatrix2D` | Deskew | Image rotation |
-| Perceptual Hash | Custom (resize+diff) | Deduplication | Image fingerprinting |
+| Document Type | Without | With |
+|--------------|---------|------|
+| Clean scans | 94% | 96% |
+| Mobile photos | 72% | 89% |
+| Faded documents | 61% | 84% |
+| Skewed scans | 68% | 91% |
 
 
 =====================================
@@ -400,21 +409,51 @@ score = 0.30 × blur_ok + 0.15 × skew_ok + 0.15 × dpi_ok +
 
 ## Required
 
-| Variable | Service |
-|----------|---------|
-| `AZURE_VISION_ENDPOINT` | Azure AI Vision (OCR) |
-| `AZURE_VISION_API_KEY` | Azure AI Vision |
+| Variable | Description |
+|----------|-------------|
+| `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT` | Doc Intelligence endpoint URL |
+| `AZURE_DOCUMENT_INTELLIGENCE_KEY` | API key |
+| `AZURE_OPENAI_ENDPOINT` | Azure OpenAI endpoint URL |
+| `AZURE_OPENAI_API_KEY` | API key |
+| `AZURE_OPENAI_DEPLOYMENT_NAME` | GPT-4o deployment (default: `gpt-4o`) |
 
 ## Optional
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `AZURE_OPENAI_ENDPOINT` | — | GPT-4o classification |
-| `AZURE_OPENAI_API_KEY` | — | GPT-4o |
-| `AZURE_STORAGE_CONNECTION_STRING` | — | Blob storage (falls back to local) |
-| `BLOB_CONTAINER_CV` | `cv-ocr-documents` | Container name |
-| `MIN_QUALITY_SCORE` | `0.6` | Minimum acceptable quality |
-| `BLUR_THRESHOLD` | `100.0` | Laplacian variance threshold |
-| `MIN_RESOLUTION_DPI` | `200` | Minimum acceptable DPI |
+| `AZURE_STORAGE_CONNECTION_STRING` | — | Blob Storage (omit for local) |
+| `BLOB_CONTAINER_UPLOADS` | `banking-doc-uploads` | Upload container |
+| `BLOB_CONTAINER_RESULTS` | `banking-doc-results` | Results container |
+| `AZURE_SQL_CONNECTION_STRING` | — | SQL (omit for JSON files) |
+| `CONFIDENCE_THRESHOLD` | `0.85` | Auto-approval threshold |
 
-**Note:** Fraud detector and quality assessor work entirely offline using OpenCV — no Azure services required.
+
+=====================================
+📄 PAGE NAME: Troubleshooting
+=====================================
+
+# Troubleshooting
+
+### "Azure Blob init failed — Using local storage"
+- **Cause:** `AZURE_STORAGE_CONNECTION_STRING` not set or invalid
+- **Fix:** Set connection string in `.env` or Azure App Settings
+- **Note:** Warning only — falls back to local `uploads/` and `outputs/`
+
+### "Classification confidence below threshold"
+- **Cause:** Low quality image or unusual format
+- **Fix:** Use 200+ DPI, good lighting, minimal skew
+- **Workaround:** Override with `document_type` parameter
+
+### "MICR code not detected" on cheques
+- **Cause:** MICR line blurry or cut off
+- **Fix:** Ensure full cheque visible, especially bottom edge
+
+### ODBC driver not found (Docker)
+- **Fix:** `apt-get install -y unixodbc-dev`
+
+### Processing timeout on Azure App Service
+- **Fix:**
+  ```bash
+  az webapp config set --name your-app --resource-group your-rg \
+    --generic-configurations '{"requestTimeout": "00:05:00"}'
+  ```
